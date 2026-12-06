@@ -45,7 +45,7 @@ pub fn LoginScreen() -> Element {
     let mut qr_state = use_signal(|| Option::<QrState>::None);
 
     let mut is_busy = use_signal(|| false);
-    let mut current_task = use_signal(|| Option::<dioxus_core::Task>::None);
+    let mut current_task = use_signal(|| Option::<dioxus_vdom::Task>::None);
 
     let mut login_choices = use_signal(|| Option::<Vec<auth::LoginChoice>>::None);
 
