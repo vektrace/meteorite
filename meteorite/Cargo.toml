@@ -2,7 +2,7 @@
 name = "meteorite"
 version = "0.1.0"
 edition = "2024"
-authors = ["Vektrace <contact@vektrace.com>"]
+authors = ["Paul Juranitsch-Klauser <contact@vektrace.com>"]
 description = "Fast, Secure & Easy-to-use Matrix client in Rust"
 license = "AGPL-3.0-only"
 repository = "https://github.com/vektrace/meteorite"
