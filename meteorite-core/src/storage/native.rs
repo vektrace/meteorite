@@ -21,7 +21,7 @@ use crate::{
     APP_NAME,
     account::{Account, AccountData, AccountList, SecureAccountData},
 };
-use age::{secrecy::ExposeSecret, x25519::Identity};
+use age::{pq::Identity, secrecy::ExposeSecret};
 use keyring_core::Entry;
 use matrix_sdk::{
     Client, ClientBuilder, SqliteStoreConfig,
