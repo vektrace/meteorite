@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
 [dependencies]
 age = "0.13.0"
 anyhow = "1.0.102"
