@@ -7,7 +7,7 @@ publish = false
 [dependencies]
 age = "0.13.0"
 anyhow = "1.0.105"
-matrix-sdk = { version = "0.20.1", features = [
+matrix-sdk = { version = "0.21.0", features = [
     "bundled-sqlite",
     "e2e-encryption",
     "automatic-room-key-forwarding",
