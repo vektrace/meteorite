@@ -17,7 +17,10 @@
 */
 
 pub mod account;
+#[allow(unsafe_code, clippy::unimplemented)]
+mod frb_generated;
 pub mod init;
+/// flutter_rust_bridge:ignore
 mod storage;
 
 pub use matrix_sdk::Client;
@@ -28,17 +31,6 @@ use std::sync::OnceLock;
 pub const APP_NAME: &str = "com.vektrace.meteorite";
 
 static INITIAL_DEVICE_NAME: OnceLock<String> = OnceLock::new();
-
-/// Guard used to safely unset the default keyring store on exit
-#[derive(Clone)]
-pub struct KeyringGuard;
-
-impl Drop for KeyringGuard {
-    fn drop(&mut self) {
-        // this ensures that even if the program exits with an error, the keyring store is unset.
-        keyring_core::unset_default_store();
-    }
-}
 
 #[cfg(not(target_family = "wasm"))]
 #[must_use]

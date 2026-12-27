@@ -4,6 +4,9 @@ version = "0.1.0"
 edition = "2024"
 publish = false
 
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
 [dependencies]
 age = "0.13.0"
 anyhow = "1.0.105"
@@ -18,8 +21,9 @@ qrcode-generator = "6.1.2"
 serde = { version = "1.0.228", features = ["derive"] }
 tokio = { version = "1.55.0", features = ["sync", "macros"] }
 toml = "1.1.2"
-webbrowser = { workspace = true }
+webbrowser = "1.2.4"
 thiserror = "2.0.21"
+flutter_rust_bridge = "=2.13.0"
 
 [target.'cfg(not(target_family = "wasm"))'.dependencies]
 sysdirs = "0.10.2"
@@ -46,5 +50,22 @@ apple-native-keyring-store = { version = "1.0.0", features = ["protected"] }
 sysdirs = { version = "0.10.2", features = ["android-auto"] }
 android-native-keyring-store = "2.0.0"
 
-[lints]
-workspace = true
+[lints.cargo]
+unused_dependencies = "deny"
+
+[lints.rust]
+unsafe_code = "deny"
+unused_must_use = "deny"
+unused_imports = "deny"
+unused_variables = "deny"
+dead_code = "warn"
+rust_2018_idioms = { level = "deny", priority = -1 }
+future_incompatible = { level = "deny", priority = -1 }
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+
+todo = "warn"
+unimplemented = "deny"
+dbg_macro = "deny"

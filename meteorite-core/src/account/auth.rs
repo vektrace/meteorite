@@ -21,19 +21,17 @@ use crate::{
     INITIAL_DEVICE_NAME,
     storage::{self, StorageApi},
 };
+use flutter_rust_bridge::DartFnFuture;
 use matrix_sdk::{
     Client, RefreshTokenError, SessionChange,
     reqwest::StatusCode,
-    ruma::{
-        OwnedDeviceId,
-        api::{
-            FeatureFlag,
-            client::session::get_login_types::v3::{LoginType, Response},
-            error::ErrorKind,
-        },
+    ruma::api::{
+        FeatureFlag,
+        client::session::get_login_types::v3::{LoginType, Response},
+        error::ErrorKind,
     },
 };
-use tokio::sync::{broadcast, mpsc};
+use tokio::sync::broadcast;
 
 // The files in this folder contain all functions for authenticating a user. That includes loading necessary
 // config files, getting passwords from keyring and using matrix sdks functions to send requests to
@@ -141,8 +139,8 @@ pub async fn get_login_types(homeserver: String) -> anyhow::Result<Vec<LoginChoi
 /// creating a new one.
 pub async fn handle_refresh_tokens(
     client: Client,
-    tx: mpsc::Sender<anyhow::Error>,
-) -> Option<OwnedDeviceId> {
+    on_error: impl Fn(String) -> DartFnFuture<()>,
+) -> Option<String> {
     let mut session_change_stream = client.subscribe_to_session_changes();
 
     fn remove_account(client: &Client) {
@@ -183,7 +181,7 @@ pub async fn handle_refresh_tokens(
                     Some(tokens.access_token),
                     Some(tokens.refresh_token),
                 ) {
-                    tx.send(anyhow::anyhow!(e)).await.ok();
+                    on_error(e.to_string()).await;
                 }
             }
             Err(err) => {
@@ -196,7 +194,7 @@ pub async fn handle_refresh_tokens(
                             Some(ErrorKind::UnknownToken(_))
                         ) => {}
                     err => {
-                        tx.send(err.into()).await.ok();
+                        on_error(err.to_string()).await;
                         return None;
                     }
                 }
@@ -251,7 +249,7 @@ pub async fn login_username(
     homeserver: String,
     username: String,
     password: String,
-    device_id: Option<OwnedDeviceId>,
+    device_id: Option<String>,
 ) -> anyhow::Result<Client> {
     let storage = storage::Core::new();
 
@@ -346,8 +344,8 @@ pub mod oauth {
     /// On success, an authenticated Client is returned.
     pub async fn login(
         homeserver: String,
-        device_id: Option<OwnedDeviceId>,
-        tx: mpsc::UnboundedSender<String>,
+        device_id: Option<String>,
+        on_instruction: impl Fn(String) -> DartFnFuture<()>,
     ) -> anyhow::Result<Client> {
         let storage = storage::Core::new();
 
@@ -362,6 +360,7 @@ pub mod oauth {
 
         let (redirect_uri, server_handle) = LocalServerBuilder::new().spawn().await?;
 
+        let device_id = device_id.map(|d| d.into());
         let data = client
             .oauth()
             .login(redirect_uri, device_id, Some(metadata.into()), None)
@@ -370,11 +369,9 @@ pub mod oauth {
 
         let query_string = {
             if webbrowser::open(data.url.as_str()).is_ok() {
-                tx.send("Go to the opened website to authenticate".to_string())
-                    .ok();
+                on_instruction("Go to the opened website to authenticate".to_string()).await;
             } else {
-                tx.send(format!("Navigate to {} in a browser of choice", data.url))
-                    .ok();
+                on_instruction(format!("Navigate to {} in a browser of choice", data.url)).await;
             }
 
             server_handle.await
@@ -440,8 +437,8 @@ pub mod oauth {
         /// On success, an authenticated Client is returned.
         pub async fn display(
             homeserver: String,
-            state_tx: mpsc::UnboundedSender<GeneratedQrState>,
-            mut check_code_rx: mpsc::UnboundedReceiver<u8>,
+            on_state: impl Fn(GeneratedQrState) -> DartFnFuture<()>,
+            request_check_code: impl Fn() -> DartFnFuture<u8>,
         ) -> anyhow::Result<Client> {
             let storage = storage::Core::new();
 
@@ -463,13 +460,10 @@ pub mod oauth {
                 tokio::select! {
                     biased;
                     res = &mut login => break res.map_err(anyhow::Error::from),
-                    code = check_code_rx.recv(), if sender.is_some() => {
+                    code = request_check_code(), if sender.is_some() => {
                         let Some(s) = sender.take() else { continue };
-                        match code {
-                            Some(code) => { s.send(code).await.ok(); }
-                            // caller dropped check_code_tx
-                            None => break Err(anyhow::anyhow!("check code channel closed")),
-                        }
+
+                        s.send(code).await.ok();
                     }
                     Some(state) = subscriber.next() => match state {
                         LoginProgress::Starting | LoginProgress::SyncingSecrets => (),
@@ -486,17 +480,17 @@ pub mod oauth {
                                 .to_svg_string(None::<String>)
                                 .unwrap();
 
-                            state_tx.send(GeneratedQrState::WaitingForScan(data)).ok();
+                            on_state(GeneratedQrState::WaitingForScan(data)).await;
                         }
                         LoginProgress::EstablishingSecureChannel(
                             GeneratedQrProgress::QrScanned(s),
                         ) => {
-                            state_tx.send(GeneratedQrState::WaitingForCheckCode).ok();
+                            on_state(GeneratedQrState::WaitingForCheckCode).await;
 
                             sender = Some(s);
                         }
                         LoginProgress::WaitingForToken { user_code } => {
-                            state_tx.send(GeneratedQrState::WaitingForToken(user_code)).ok();
+                            on_state(GeneratedQrState::WaitingForToken(user_code)).await;
                         }
                         LoginProgress::Done => (),
                     }
@@ -541,7 +535,9 @@ pub mod oauth {
         /// Also saves the new data (users.toml, encrypted file, keyring entry)
         /// On success, an authenticated Client is returned.
         #[cfg(any(target_os = "android", target_os = "ios"))]
-        pub async fn scan(state_tx: mpsc::UnboundedSender<QrState>) -> anyhow::Result<Client> {
+        pub async fn scan(
+            on_state: impl Fn(QrState) -> DartFnFuture<()>,
+        ) -> anyhow::Result<Client> {
             use camera::{
                 CameraSystem, CaptureProfile, ConversionRequest, DeviceSelector, RgbConverter,
             };
@@ -559,7 +555,7 @@ pub mod oauth {
                 .start()
                 .await?;
 
-            state_tx.send(QrState::WaitingForScan).ok();
+            on_state(QrState::WaitingForScan).await;
 
             let decoded = loop {
                 let Ok(frame) = capture.next_frame().await else {
@@ -633,10 +629,10 @@ pub mod oauth {
                     Some(state) = subscriber.next() => match state {
                         LoginProgress::Starting | LoginProgress::SyncingSecrets => (),
                         LoginProgress::EstablishingSecureChannel(QrProgress { check_code }) => {
-                            state_tx.send(QrState::InputCheckCode(check_code)).ok();
+                            on_state(QrState::InputCheckCode(check_code)).await;
                         }
                         LoginProgress::WaitingForToken { user_code } => {
-                            state_tx.send(QrState::WaitingForToken(user_code)).ok();
+                            on_state(QrState::WaitingForToken(user_code)).await;
                         }
                         LoginProgress::Done => (),
                     }

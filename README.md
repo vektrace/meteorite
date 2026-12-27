@@ -4,5 +4,5 @@
 
 <h1 align="center">meteorite</h1>
 <p align="center">
-  Fast, Secure & Easy-to-use Matrix client in Rust
+  Fast, Secure & Easy-to-use Matrix client in Rust and Flutter
 </p>
