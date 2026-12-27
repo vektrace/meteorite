@@ -17,7 +17,7 @@
 */
 
 pub mod account;
-#[allow(unsafe_code)]
+#[allow(unsafe_code, clippy::unimplemented)]
 mod frb_generated;
 pub mod init;
 /// flutter_rust_bridge:ignore
