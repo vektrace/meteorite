@@ -16,6 +16,7 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+use flutter_rust_bridge::frb;
 use matrix_sdk::{
     AuthSession, SessionMeta, SessionTokens,
     authentication::{
@@ -29,6 +30,7 @@ use serde::{Deserialize, Serialize};
 pub mod auth;
 
 // toml data wrapper
+#[frb(ignore)]
 #[derive(Default, Deserialize, Serialize, Clone)]
 pub(crate) struct AccountList {
     pub accounts: Vec<AccountData>,
@@ -65,6 +67,7 @@ impl AccountList {
 }
 
 // used for restoring sessions
+#[frb(ignore)]
 pub(crate) struct Account {
     pub data: AccountData,
     pub secure_data: SecureAccountData,
@@ -104,6 +107,7 @@ impl From<Account> for AuthSession {
 }
 
 // stored in unencrypted file, lets the client decide which data to load
+#[frb(ignore)]
 #[derive(Deserialize, Serialize, Clone)]
 pub(crate) struct AccountData {
     // id used for files instead of user_id
@@ -115,6 +119,7 @@ pub(crate) struct AccountData {
 
 // stored in encrypted file, identity stored in keyring
 // only loaded when required
+#[frb(ignore)]
 #[derive(Deserialize, Serialize)]
 pub(crate) struct SecureAccountData {
     pub access_token: String,
